@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nexus - Connectez votre monde</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-hover: #334155;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+            --nav-height: 60px; /* Hauteur barre mobile */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body { background-color: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* --- UI COMPONENTS --- */
+        .btn {
+            background: var(--primary); color: white; border: none; padding: 10px 20px;
+            border-radius: var(--radius); cursor: pointer; font-weight: 600; transition: 0.2s;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9rem;
+        }
+        .btn:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        .btn-secondary { background: var(--surface-hover); }
+        .btn-danger { background: var(--danger); }
+        .hidden { display: none !important; }
+        .input-group { margin-bottom: 15px; }
+        .input-field {
+            width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--surface-hover);
+            color: white; border-radius: var(--radius); outline: none; transition: 0.2s;
+        }
+        .input-field:focus { border-color: var(--primary); }
+        
+        /* --- LAYOUT GLOBAL --- */
+        #auth-screen {
+            display: flex; align-items: center; justify-content: center; height: 100vh;
+            background: radial-gradient(circle at center, #1e1b4b 0%, #0f172a 100%); padding: 20px;
+        }
+        .auth-box {
+            background: var(--surface); padding: 30px; border-radius: 20px; width: 100%; max-width: 400px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5); text-align: center;
+        }
+
+        #app-container { display: flex; height: 100vh; width: 100vw; }
+        
+        /* --- SIDEBAR / NAVIGATION (RESPONSIVE) --- */
+        .sidebar {
+            width: 80px; background: var(--surface); display: flex; flex-direction: column;
+            align-items: center; padding: 20px 0; border-right: 1px solid var(--surface-hover); z-index: 50;
+        }
+        .nav-item {
+            width: 50px; height: 50px; border-radius: 50%; background: transparent;
+            display: flex; align-items: center; justify-content: center; margin-bottom: 15px;
+            cursor: pointer; transition: 0.2s; color: var(--text-muted); font-size: 1.4rem;
+        }
+        .nav-item:hover, .nav-item.active { background: var(--surface-hover); color: var(--primary); border-radius: 15px; }
+        .user-avatar-mini { width: 40px; height: 40px; object-fit: cover; border-radius: 50%; border: 2px solid transparent; }
+        .nav-item.active .user-avatar-mini { border-color: var(--primary); }
+
+        /* MOBILE NAVIGATION (BOTTOM BAR) */
+        @media (max-width: 768px) {
+            #app-container { flex-direction: column-reverse; } /* Nav en bas */
+            .sidebar {
+                width: 100%; height: var(--nav-height); flex-direction: row; justify-content: space-around;
+                padding: 0; border-right: none; border-top: 1px solid var(--surface-hover);
+            }
+            .nav-item { margin-bottom: 0; width: auto; height: 100%; flex: 1; border-radius: 0; }
+            .nav-item:hover, .nav-item.active { background: transparent; border-radius: 0; }
+            .nav-item.active { color: var(--primary); border-top: 3px solid var(--primary); }
+            .main-content { height: calc(100vh - var(--nav-height)); }
+            .hide-mobile { display: none; }
+        }
+
+        /* --- MAIN CONTENT --- */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; background: var(--bg); }
+        
+        .top-bar {
+            height: 60px; min-height: 60px; background: var(--surface); border-bottom: 1px solid var(--surface-hover);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 15px;
+        }
+        .search-bar { position: relative; width: 100%; max-width: 400px; }
+        .search-bar input { padding-left: 40px; background: var(--bg); border: none; border-radius: 20px; }
+        .search-icon { position: absolute; left: 12px; top: 12px; color: var(--text-muted); }
+
+        .view-section { padding: 15px; overflow-y: auto; height: 100%; padding-bottom: 80px; } /* Padding bottom pour ne pas cacher sous le scroll */
+
+        /* --- GRIDS & CARDS --- */
+        .grid-container {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px;
+        }
+        @media (max-width: 768px) {
+            .grid-container { grid-template-columns: 1fr; } /* Une colonne sur mobile */
+        }
+
+        .card {
+            background: var(--surface); border-radius: var(--radius); padding: 15px;
+            border: 1px solid var(--surface-hover); display: flex; flex-direction: column;
+            transition: 0.2s; cursor: pointer;
+        }
+        .card:hover { border-color: var(--primary); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .card-title { font-weight: bold; color: white; display: flex; align-items: center; gap: 10px; }
+        .tag { font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; font-weight: bold; }
+        .tag.private { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+        .tag.public { background: rgba(34, 197, 94, 0.2); color: var(--success); }
+
+        /* --- CHAT AREA --- */
+        .chat-layout { display: flex; flex-direction: column; height: 100%; }
+        .chat-header { padding: 10px 15px; background: var(--surface); font-weight: bold; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--surface-hover); }
+        .chat-messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; background: var(--bg); }
+        .chat-input-area { padding: 10px; background: var(--surface); display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--surface-hover); }
+        
+        .message { display: flex; gap: 10px; max-width: 100%; animation: fadeIn 0.2s ease; }
+        .message.mine { flex-direction: row-reverse; }
+        .message.mine .msg-content { align-items: flex-end; }
+        .msg-avatar { width: 35px; height: 35px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .msg-content { display: flex; flex-direction: column; max-width: 80%; }
+        .msg-bubble { background: var(--surface); padding: 10px 14px; border-radius: 12px; color: var(--text-muted); word-break: break-word; }
+        .message.mine .msg-bubble { background: var(--primary); color: white; border-radius: 12px 12px 0 12px; }
+        .message:not(.mine) .msg-bubble { border-radius: 12px 12px 12px 0; }
+        .msg-header { font-size: 0.75rem; margin-bottom: 2px; color: var(--text-muted); }
+        .media-attachment { max-width: 100%; border-radius: 8px; margin-top: 5px; max-height: 250px; object-fit: cover; }
+
+        /* --- PROFILE VIEW --- */
+        .profile-hero { text-align: center; padding: 30px 0; border-bottom: 1px solid var(--surface-hover); }
+        .profile-pic-large { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 4px solid var(--surface); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .profile-stat { display: flex; justify-content: center; gap: 20px; margin: 15px 0; }
+        .stat-item { text-align: center; }
+        .stat-val { font-weight: bold; font-size: 1.2rem; color: white; }
+        .stat-label { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* --- MODALS --- */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+        .modal-content { background: var(--surface); padding: 20px; border-radius: var(--radius); width: 100%; max-width: 400px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="auth-screen">
+        <div class="auth-box" id="login-box">
+            <h1 style="color:var(--primary); margin-bottom: 10px;">Nexus</h1>
+            <p style="color:var(--text-muted); margin-bottom: 20px;">Connectez-vous au réseau</p>
+            <div class="input-group"><input type="text" id="login-user" class="input-field" placeholder="Nom d'utilisateur"></div>
+            <div class="input-group"><input type="password" id="login-pass" class="input-field" placeholder="Mot de passe"></div>
+            <button class="btn" style="width: 100%;" onclick="app.login()">Se connecter</button>
+            <p style="margin-top: 15px; font-size: 0.8rem;">Nouveau ? <a href="#" onclick="app.toggleAuth()" style="color:var(--primary)">Créer un compte</a></p>
+        </div>
+        <div class="auth-box hidden" id="signup-box">
+            <h1 style="color:var(--primary); margin-bottom: 10px;">Inscription</h1>
+            <div class="input-group"><input type="text" id="reg-username" class="input-field" placeholder="Pseudo unique"></div>
+            <div class="input-group"><input type="password" id="reg-pass" class="input-field" placeholder="Mot de passe"></div>
+            <button class="btn" style="width: 100%;" onclick="app.signup()">S'inscrire</button>
+            <p style="margin-top: 15px; font-size: 0.8rem;">Déjà membre ? <a href="#" onclick="app.toggleAuth()" style="color:var(--primary)">Connexion</a></p>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden">
+        <nav class="sidebar">
+            <div class="nav-item active" id="nav-feed" onclick="app.nav('feed')"><i class="fas fa-home"></i></div>
+            <div class="nav-item" id="nav-servers" onclick="app.nav('servers')"><i class="fas fa-server"></i></div>
+            <div class="nav-item" id="nav-dms" onclick="app.nav('dms')"><i class="fas fa-comment-alt"></i></div>
+            <div class="nav-item" id="nav-explore" onclick="app.nav('explore')"><i class="fas fa-search"></i></div>
+            <div style="flex: 1;" class="hide-mobile"></div>
+            <div class="nav-item" id="nav-profile" onclick="app.nav('profile')">
+                <img id="nav-avatar" src="" class="user-avatar-mini" alt="Moi">
+            </div>
+            <div class="nav-item hide-mobile" onclick="app.logout()" style="color: var(--danger);"><i class="fas fa-sign-out-alt"></i></div>
+        </nav>
+
+        <main class="main-content">
+            <div class="top-bar">
+                <h3 id="page-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;">Flux</h3>
+                <div class="search-bar">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="global-search" class="input-field" placeholder="Chercher..." onkeyup="app.handleSearch(this.value)">
+                </div>
+            </div>
+
+            <div id="view-feed" class="view-section">
+                <h2 style="margin-bottom: 15px;">Quoi de neuf ?</h2>
+                <div id="feed-list" class="grid-container"></div>
+            </div>
+
+            <div id="view-servers" class="view-section hidden">
+                <div style="display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto;">
+                    <button class="btn btn-secondary" onclick="app.switchServerTab('created')">Mes Serveurs</button>
+                    <button class="btn btn-secondary" onclick="app.switchServerTab('followed')">Suivis</button>
+                    <button class="btn" onclick="app.openModal('create-server-modal')"><i class="fas fa-plus"></i> Créer</button>
+                </div>
+                <div id="server-list-container" class="grid-container"></div>
+            </div>
+
+            <div id="view-dms" class="view-section hidden">
+                <button class="btn" style="width: 100%; margin-bottom: 15px;" onclick="app.openModal('create-dm-modal')">Nouvelle discussion</button>
+                <div id="dm-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+            </div>
+
+            <div id="view-explore" class="view-section hidden">
+                <h3>Résultats</h3>
+                <br>
+                <div id="search-results" class="grid-container"></div>
+            </div>
+
+            <div id="view-profile" class="view-section hidden">
+                <div class="profile-hero">
+                    <div style="position: relative; display: inline-block;">
+                        <img id="profile-img" src="" class="profile-pic-large">
+                        <label for="edit-avatar" style="position: absolute; bottom: 0; right: 0; background: var(--primary); padding: 8px; border-radius: 50%; cursor: pointer;"><i class="fas fa-camera" style="color: white; font-size: 0.8rem;"></i></label>
+                        <input type="file" id="edit-avatar" hidden accept="image/*">
+                    </div>
+                    <h2 id="profile-username" style="margin-top: 10px;"></h2>
+                    <p id="profile-bio" style="color: var(--text-muted); margin-top: 5px;"></p>
+                    <button class="btn btn-danger" style="margin-top: 20px;" onclick="app.logout()">Se déconnecter</button>
+                </div>
+                <div style="padding: 20px;">
+                    <h3>Modifier Profil</h3>
+                    <div class="input-group"><input type="text" id="edit-bio" class="input-field" placeholder="Votre bio..."></div>
+                    <button class="btn" onclick="app.saveProfile()">Sauvegarder</button>
+                </div>
+            </div>
+
+            <div id="view-other-profile" class="view-section hidden">
+                <div class="profile-hero">
+                    <img id="other-profile-img" src="" class="profile-pic-large">
+                    <h2 id="other-profile-username" style="margin-top: 10px;"></h2>
+                    <p id="other-profile-bio" style="color: var(--text-muted); margin-top: 5px;"></p>
+                    <button id="btn-start-dm" class="btn" style="margin-top: 15px;"><i class="fas fa-envelope"></i> Discuter</button>
+                </div>
+                <div style="padding: 20px;">
+                    <h3>Serveurs suivis</h3>
+                    <div id="other-user-servers" class="grid-container" style="margin-top: 10px;"></div>
+                </div>
+            </div>
+
+            <div id="view-chat" class="hidden" style="position: absolute; inset: 0; top: 60px; z-index: 20; background: var(--bg);">
+                <div class="chat-layout">
+                    <div class="chat-header">
+                        <span id="chat-title">Chat</span>
+                        <div style="display: flex; gap: 10px;">
+                            <button id="chat-settings-btn" class="btn btn-secondary hidden" style="padding: 5px 10px;" onclick="app.openServerSettings()"><i class="fas fa-cog"></i></button>
+                            <button class="btn btn-secondary" style="padding: 5px 10px;" onclick="app.closeChat()"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    <div id="chat-messages" class="chat-messages"></div>
+                    <div class="chat-input-area">
+                        <small id="file-name-display" style="color: var(--primary); font-size: 0.7rem;"></small>
+                        <div style="display: flex; gap: 10px;">
+                            <label for="post-file" class="btn btn-secondary" style="padding: 0 15px;"><i class="fas fa-paperclip"></i></label>
+                            <input type="file" id="post-file" hidden accept="image/*">
+                            <input type="text" id="chat-input" class="input-field" placeholder="Message..." style="border-radius: 20px;">
+                            <button class="btn" onclick="app.sendMessage()" style="border-radius: 50%; width: 45px; height: 45px; padding: 0;"><i class="fas fa-paper-plane"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div id="create-server-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3>Nouveau Serveur</h3><br>
+            <div class="input-group"><input type="text" id="new-server-name" class="input-field" placeholder="Nom"></div>
+            <div class="input-group"><input type="text" id="new-server-desc" class="input-field" placeholder="Description"></div>
+            <label style="margin-bottom: 15px; display: block;"><input type="checkbox" id="new-server-private"> Privé (Invitation seulement)</label>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button class="btn btn-secondary" onclick="app.closeModal('create-server-modal')">Annuler</button>
+                <button class="btn" onclick="app.createServer()">Créer</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="create-dm-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3>Nouveau Message</h3><br>
+            <p style="font-size: 0.8rem; margin-bottom: 10px; color: var(--text-muted);">Séparez les pseudos par une virgule pour un groupe (Max 2 autres).</p>
+            <div class="input-group"><input type="text" id="new-dm-users" class="input-field" placeholder="Pseudo1, Pseudo2..."></div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button class="btn btn-secondary" onclick="app.closeModal('create-dm-modal')">Annuler</button>
+                <button class="btn" onclick="app.createDM()">Go</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="server-settings-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3>Admin Serveur</h3><br>
+            <p style="font-size: 0.8rem; margin-bottom: 5px;">Ajouter un membre (Serveur Privé)</p>
+            <div style="display: flex; gap: 5px; margin-bottom: 15px;">
+                <input type="text" id="invite-username" class="input-field" placeholder="Pseudo exact">
+                <button class="btn" onclick="app.inviteUser()">Ajouter</button>
+            </div>
+            <button class="btn btn-secondary" style="width: 100%;" onclick="app.closeModal('server-settings-modal')">Fermer</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- LOGIC CORE --- */
+        const Utils = {
+            id: () => Math.random().toString(36).substr(2, 9),
+            get: (key) => JSON.parse(localStorage.getItem(key) || '[]'),
+            set: (key, val) => localStorage.setItem(key, JSON.stringify(val)),
+            fileToBase64: (file) => new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            }),
+            formatTime: (ts) => new Date(ts).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+        };
+
+        const STATE = {
+            user: null,
+            view: 'feed', // active view
+            chatType: null, // 'server' or 'dm'
+            chatId: null,
+            serverTab: 'created',
+            refreshInterval: null
+        };
+
+        const app = {
+            init: () => {
+                const userId = localStorage.getItem('nexus_uid');
+                if (userId) {
+                    const users = Utils.get('nexus_users');
+                    STATE.user = users.find(u => u.id === userId);
+                    if (STATE.user) {
+                        app.enterApp();
+                    } else app.showAuth();
+                } else app.showAuth();
+
+                // Gestion fichiers
+                document.getElementById('post-file').addEventListener('change', function() {
+                    document.getElementById('file-name-display').innerText = this.files[0] ? this.files[0].name : '';
+                });
+
+                // Auto Refresh (Polling) pour simuler le temps réel
+                STATE.refreshInterval = setInterval(app.autoRefresh, 2000);
+            },
+
+            autoRefresh: () => {
+                if (!STATE.user) return;
+                // Si on est dans un chat, on recharge les messages
+                if (STATE.chatId) {
+                    app.renderChatMessages(true); // true = silent refresh
+                }
+                // Si on est sur une liste, on pourrait rafraichir aussi
+                if (STATE.view === 'feed') app.renderFeed();
+                if (STATE.view === 'dms') app.renderDMList();
+            },
+
+            /* --- AUTH --- */
+            toggleAuth: () => {
+                document.getElementById('login-box').classList.toggle('hidden');
+                document.getElementById('signup-box').classList.toggle('hidden');
+            },
+            signup: () => {
+                const name = document.getElementById('reg-username').value.trim();
+                const pass = document.getElementById('reg-pass').value.trim();
+                if(!name || !pass) return alert("Remplir tout svp");
+                
+                const users = Utils.get('nexus_users');
+                if(users.find(u => u.username === name)) return alert("Pseudo pris !");
+
+                const newUser = {
+                    id: Utils.id(), username: name, password: pass, bio: "Nouveau sur Nexus",
+                    avatar: "https://ui-avatars.com/api/?background=6366f1&color=fff&name="+name
+                };
+                users.push(newUser);
+                Utils.set('nexus_users', users);
+                app.loginUser(newUser);
+            },
+            login: () => {
+                const name = document.getElementById('login-user').value.trim();
+                const pass = document.getElementById('login-pass').value.trim();
+                const users = Utils.get('nexus_users');
+                const user = users.find(u => u.username === name && u.password === pass);
+                if(user) app.loginUser(user);
+                else alert("Erreur identifiants");
+            },
+            loginUser: (user) => {
+                localStorage.setItem('nexus_uid', user.id);
+                STATE.user = user;
+                app.enterApp();
+            },
+            logout: () => {
+                localStorage.removeItem('nexus_uid');
+                location.reload();
+            },
+            enterApp: () => {
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('app-container').classList.remove('hidden');
+                document.getElementById('nav-avatar').src = STATE.user.avatar;
+                app.nav('feed');
+            },
+
+            /* --- NAVIGATION --- */
+            nav: (viewName) => {
+                STATE.view = viewName;
+                document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+                document.getElementById('view-' + viewName).classList.remove('hidden');
+                document.getElementById('view-chat').classList.add('hidden'); // Close chat if nav
+                STATE.chatId = null;
+
+                // Nav Active State
+                document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+                const navBtn = document.getElementById('nav-' + viewName);
+                if(navBtn) navBtn.classList.add('active');
+
+                // Render specific view
+                const title = document.getElementById('page-title');
+                if (viewName === 'feed') { title.innerText = 'Flux'; app.renderFeed(); }
+                if (viewName === 'servers') { title.innerText = 'Serveurs'; app.renderServerList(); }
+                if (viewName === 'dms') { title.innerText = 'Messages'; app.renderDMList(); }
+                if (viewName === 'explore') { title.innerText = 'Explorer'; document.getElementById('search-results').innerHTML = ''; }
+                if (viewName === 'profile') { title.innerText = 'Profil'; app.renderProfile(); }
+            },
+
+            /* --- SEARCH & EXPLORE --- */
+            handleSearch: (query) => {
+                if (query.length < 2 && STATE.view !== 'explore') return;
+                app.nav('explore');
+                const container = document.getElementById('search-results');
+                container.innerHTML = '';
+                query = query.toLowerCase();
+
+                const users = Utils.get('nexus_users');
+                const servers = Utils.get('nexus_servers');
+
+                // Users
+                users.forEach(u => {
+                    if (u.username.toLowerCase().includes(query)) {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.innerHTML = `
+                            <div class="card-header"><span class="card-title"><img src="${u.avatar}" style="width:20px; height:20px; border-radius:50%; margin-right:5px;"> ${u.username}</span></div>
+                            <small>${u.bio || ''}</small>
+                        `;
+                        card.onclick = () => app.openOtherProfile(u.id);
+                        container.appendChild(card);
+                    }
+                });
+
+                // Public Servers
+                servers.forEach(s => {
+                    if (!s.isPrivate && s.name.toLowerCase().includes(query)) {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.innerHTML = `
+                            <div class="card-header"><span class="card-title"><i class="fas fa-server"></i> ${s.name}</span> <span class="tag public">Public</span></div>
+                            <p style="font-size:0.8rem; color:var(--text-muted)">${s.desc}</p>
+                        `;
+                        card.onclick = () => app.joinServer(s.id);
+                        container.appendChild(card);
+                    }
+                });
+            },
+
+            /* --- PROFILES --- */
+            renderProfile: () => {
+                const u = STATE.user;
+                document.getElementById('profile-img').src = u.avatar;
+                document.getElementById('profile-username').innerText = '@' + u.username;
+                document.getElementById('profile-bio').innerText = u.bio;
+            },
+            saveProfile: async () => {
+                const bio = document.getElementById('edit-bio').value;
+                const file = document.getElementById('edit-avatar').files[0];
+                const users = Utils.get('nexus_users');
+                const idx = users.findIndex(u => u.id === STATE.user.id);
+                
+                if (bio) users[idx].bio = bio;
+                if (file) users[idx].avatar = await Utils.fileToBase64(file);
+                
+                Utils.set('nexus_users', users);
+                STATE.user = users[idx];
+                document.getElementById('nav-avatar').src = STATE.user.avatar;
+                app.renderProfile();
+                alert('Profil mis à jour !');
+            },
+            openOtherProfile: (uid) => {
+                if(uid === STATE.user.id) return app.nav('profile');
+                
+                const users = Utils.get('nexus_users');
+                const target = users.find(u => u.id === uid);
+                if(!target) return;
+
+                document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+                document.getElementById('view-other-profile').classList.remove('hidden');
+
+                document.getElementById('other-profile-img').src = target.avatar;
+                document.getElementById('other-profile-username').innerText = '@' + target.username;
+                document.getElementById('other-profile-bio').innerText = target.bio;
+                
+                // Servers qu'il suit (uniquement les publics)
+                const servers = Utils.get('nexus_servers');
+                const publicFollowed = servers.filter(s => !s.isPrivate && s.members.includes(target.id));
+                const list = document.getElementById('other-user-servers');
+                list.innerHTML = '';
+                publicFollowed.forEach(s => {
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.innerHTML = `<b>${s.name}</b><br><small>${s.desc}</small>`;
+                    div.onclick = () => app.joinServer(s.id);
+                    list.appendChild(div);
+                });
+
+                // Bouton Message
+                document.getElementById('btn-start-dm').onclick = () => app.startDMWith(target.username);
+            },
+
+            /* --- SERVER LOGIC --- */
+            createServer: () => {
+                const name = document.getElementById('new-server-name').value;
+                const desc = document.getElementById('new-server-desc').value;
+                const isPrivate = document.getElementById('new-server-private').checked;
+                if(!name) return;
+
+                const servers = Utils.get('nexus_servers');
+                const newS = { id: Utils.id(), name, desc, isPrivate, creator: STATE.user.id, members: [STATE.user.id], posts: [] };
+                servers.push(newS);
+                Utils.set('nexus_servers', servers);
+                app.closeModal('create-server-modal');
+                app.nav('servers');
+            },
+            joinServer: (sid) => {
+                const servers = Utils.get('nexus_servers');
+                const idx = servers.findIndex(s => s.id === sid);
+                if(!servers[idx].members.includes(STATE.user.id)) {
+                    servers[idx].members.push(STATE.user.id);
+                    Utils.set('nexus_servers', servers);
+                }
+                app.openChat('server', sid);
+            },
+            switchServerTab: (tab) => {
+                STATE.serverTab = tab;
+                app.renderServerList();
+            },
+            renderServerList: () => {
+                const servers = Utils.get('nexus_servers');
+                const container = document.getElementById('server-list-container');
+                container.innerHTML = '';
+                let list = [];
+                if (STATE.serverTab === 'created') list = servers.filter(s => s.creator === STATE.user.id);
+                else list = servers.filter(s => s.members.includes(STATE.user.id) && s.creator !== STATE.user.id);
+
+                list.forEach(s => {
+                    const el = document.createElement('div');
+                    el.className = 'card';
+                    el.innerHTML = `
+                        <div class="card-header">
+                            <span class="card-title">${s.name}</span>
+                            <span class="tag ${s.isPrivate ? 'private':'public'}">${s.isPrivate?'Privé':'Public'}</span>
+                        </div>
+                        <p style="font-size:0.8rem; color:var(--text-muted);">${s.desc}</p>
+                    `;
+                    el.onclick = () => app.openChat('server', s.id);
+                    container.appendChild(el);
+                });
+            },
+            renderFeed: () => {
+                // Montre les serveurs publics populaires
+                const servers = Utils.get('nexus_servers');
+                const container = document.getElementById('feed-list');
+                container.innerHTML = '';
+                servers.filter(s => !s.isPrivate && !s.members.includes(STATE.user.id)).forEach(s => {
+                     const el = document.createElement('div');
+                    el.className = 'card';
+                    el.innerHTML = `<span class="card-title">${s.name}</span><p style="font-size:0.8rem;color:var(--text-muted)">${s.desc}</p><button class="btn btn-secondary" style="margin-top:10px;">Rejoindre</button>`;
+                    el.onclick = () => app.joinServer(s.id);
+                    container.appendChild(el);
+                });
+            },
+
+            /* --- DM LOGIC --- */
+            createDM: () => {
+                const val = document.getElementById('new-dm-users').value;
+                if(!val) return;
+                app.startDMWith(val);
+                app.closeModal('create-dm-modal');
+            },
+            startDMWith: (usernamesString) => {
+                const names = usernamesString.split(',').map(s=>s.trim());
+                const users = Utils.get('nexus_users');
+                const participants = [STATE.user.id];
+                
+                // Trouver les IDs
+                names.forEach(n => {
+                    const u = users.find(us => us.username === n);
+                    if(u && u.id !== STATE.user.id) participants.push(u.id);
+                });
+
+                if(participants.length < 2) return alert('Utilisateur introuvable');
+
+                // Check si existe déjà
+                const dms = Utils.get('nexus_dms');
+                // Simple check: check if participants arrays match (sort ids first)
+                participants.sort();
+                let existing = dms.find(d => JSON.stringify(d.participants.sort()) === JSON.stringify(participants));
+
+                if(existing) {
+                    app.openChat('dm', existing.id);
+                } else {
+                    const newDM = { id: Utils.id(), participants, messages: [] };
+                    dms.push(newDM);
+                    Utils.set('nexus_dms', dms);
+                    app.openChat('dm', newDM.id);
+                }
+            },
+            renderDMList: () => {
+                const dms = Utils.get('nexus_dms');
+                const users = Utils.get('nexus_users');
+                const container = document.getElementById('dm-list');
+                container.innerHTML = '';
+                
+                dms.filter(d => d.participants.includes(STATE.user.id)).forEach(d => {
+                    const otherIds = d.participants.filter(pid => pid !== STATE.user.id);
+                    const names = otherIds.map(oid => {
+                         const u = users.find(usr => usr.id === oid);
+                         return u ? u.username : '?';
+                    }).join(', ');
+                    
+                    const el = document.createElement('div');
+                    el.className = 'card';
+                    el.innerHTML = `<div class="card-title" style="font-size:1rem;"><i class="fas fa-user-circle"></i> ${names}</div>`;
+                    el.onclick = () => app.openChat('dm', d.id);
+                    container.appendChild(el);
+                });
+            },
+
+            /* --- CHAT SYSTEM (UNIFIED) --- */
+            openChat: (type, id) => {
+                STATE.chatType = type;
+                STATE.chatId = id;
+                document.getElementById('view-chat').classList.remove('hidden');
+                
+                // Titre et bouton settings
+                if (type === 'server') {
+                    const servers = Utils.get('nexus_servers');
+                    const s = servers.find(x => x.id === id);
+                    document.getElementById('chat-title').innerText = '# ' + s.name;
+                    // Montrer bouton settings si créateur
+                    const btn = document.getElementById('chat-settings-btn');
+                    if(s.creator === STATE.user.id) btn.classList.remove('hidden');
+                    else btn.classList.add('hidden');
+                } else {
+                    const dms = Utils.get('nexus_dms');
+                    const d = dms.find(x => x.id === id);
+                    const users = Utils.get('nexus_users');
+                    const names = d.participants.filter(pid => pid !== STATE.user.id).map(pid => users.find(u=>u.id===pid)?.username).join(', ');
+                    document.getElementById('chat-title').innerText = names;
+                    document.getElementById('chat-settings-btn').classList.add('hidden');
+                }
+
+                app.renderChatMessages();
+            },
+            closeChat: () => {
+                document.getElementById('view-chat').classList.add('hidden');
+                STATE.chatId = null;
+            },
+            renderChatMessages: (silent = false) => {
+                if(!STATE.chatId) return;
+                
+                let messages = [];
+                if(STATE.chatType === 'server') {
+                    const servers = Utils.get('nexus_servers');
+                    const s = servers.find(x => x.id === STATE.chatId);
+                    if(s) messages = s.posts || [];
+                } else {
+                    const dms = Utils.get('nexus_dms');
+                    const d = dms.find(x => x.id === STATE.chatId);
+                    if(d) messages = d.messages || [];
+                }
+
+                const container = document.getElementById('chat-messages');
+                // Pour éviter le scintillement lors de l'auto-refresh
+                // On pourrait comparer les longueurs, mais on va simplement rerender pour faire simple
+                const currentScroll = container.scrollTop;
+                const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 100;
+
+                container.innerHTML = '';
+                const users = Utils.get('nexus_users');
+
+                messages.forEach(msg => {
+                    const u = users.find(user => user.id === msg.author);
+                    const isMine = msg.author === STATE.user.id;
+                    const el = document.createElement('div');
+                    el.className = `message ${isMine ? 'mine' : ''}`;
+                    
+                    let media = '';
+                    if(msg.media) media = `<img src="${msg.media}" class="media-attachment">`;
+
+                    el.innerHTML = `
+                        ${!isMine ? `<img src="${u?u.avatar:''}" class="msg-avatar">` : ''}
+                        <div class="msg-content">
+                            ${!isMine ? `<div class="msg-header">${u?u.username:'Inconnu'}</div>` : ''}
+                            <div class="msg-bubble">${msg.text}</div>
+                            ${media}
+                        </div>
+                    `;
+                    container.appendChild(el);
+                });
+
+                // Scroll management
+                if(!silent || isNearBottom) {
+                    container.scrollTop = container.scrollHeight;
+                } else {
+                    container.scrollTop = currentScroll;
+                }
+            },
+            sendMessage: async () => {
+                const txt = document.getElementById('chat-input').value;
+                const fileInput = document.getElementById('post-file');
+                if(!txt && !fileInput.files[0]) return;
+
+                let media = null;
+                if(fileInput.files[0]) media = await Utils.fileToBase64(fileInput.files[0]);
+
+                const msg = {
+                    id: Utils.id(), author: STATE.user.id, text: txt, media, ts: Date.now()
+                };
+
+                if (STATE.chatType === 'server') {
+                    const servers = Utils.get('nexus_servers');
+                    const idx = servers.findIndex(s => s.id === STATE.chatId);
+                    servers[idx].posts.push(msg);
+                    Utils.set('nexus_servers', servers);
+                } else {
+                    const dms = Utils.get('nexus_dms');
+                    const idx = dms.findIndex(d => d.id === STATE.chatId);
+                    dms[idx].messages.push(msg);
+                    Utils.set('nexus_dms', dms);
+                }
+
+                document.getElementById('chat-input').value = '';
+                fileInput.value = '';
+                document.getElementById('file-name-display').innerText = '';
+                app.renderChatMessages();
+            },
+
+            /* --- SERVER SETTINGS --- */
+            openServerSettings: () => app.openModal('server-settings-modal'),
+            inviteUser: () => {
+                const name = document.getElementById('invite-username').value;
+                const users = Utils.get('nexus_users');
+                const target = users.find(u => u.username === name);
+                if(!target) return alert("Introuvable");
+                
+                const servers = Utils.get('nexus_servers');
+                const idx = servers.findIndex(s => s.id === STATE.chatId);
+                if(servers[idx].members.includes(target.id)) return alert("Déjà membre");
+                
+                servers[idx].members.push(target.id);
+                Utils.set('nexus_servers', servers);
+                alert('Ajouté !');
+            },
+
+            openModal: (id) => document.getElementById(id).classList.remove('hidden'),
+            closeModal: (id) => document.getElementById(id).classList.add('hidden')
+        };
+
+        window.onload = app.init;
+    </script>
+</body>
+</html>
